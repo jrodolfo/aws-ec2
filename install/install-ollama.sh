@@ -18,7 +18,8 @@ Usage: ./install/install-ollama.sh [OPTIONS]
 
 Install Ollama as an optional local model service for Amazon Linux 2023.
 The default configuration binds Ollama to 0.0.0.0:11434 so Docker containers
-on the same host can reach it.
+on the same host can reach it. This wildcard binding can expose Ollama when the
+instance security group or host firewall permits access to port 11434.
 
 Options:
   --version <version>     Install a specific Ollama version
@@ -175,6 +176,11 @@ main() {
 
     log "Starting Ollama installation"
     log "Host binding : ${OLLAMA_HOST}"
+    case "${OLLAMA_HOST}" in
+        0.0.0.0:*|\[::\]:*)
+            warn "Ollama will listen on all network interfaces. Restrict port 11434 with the security group or host firewall."
+            ;;
+    esac
     [[ -n "${OLLAMA_VERSION}" ]] && log "Version      : ${OLLAMA_VERSION}"
     [[ "${DRY_RUN}" -eq 1 ]] && log "Dry run      : enabled"
     [[ "${ENABLE_SERVICE}" -eq 0 ]] && log "Enable step  : skipped"

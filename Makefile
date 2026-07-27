@@ -58,6 +58,7 @@ lint-shell:
 		shellcheck -x $(SHELL_SCRIPTS); \
 	else \
 		echo "shellcheck not found. Install it, then re-run 'make lint-shell'."; \
+		exit 1; \
 	fi
 
 test-shell:
@@ -65,4 +66,5 @@ test-shell:
 		bats tests; \
 	else \
 		echo "bats not found. Install it, then re-run 'make test-shell'."; \
+		exit 1; \
 	fi

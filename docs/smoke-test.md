@@ -18,6 +18,7 @@ Run `check-toolchain` and review the reported versions before checking the items
 □ Docker Compose
 □ Trivy
 □ Ollama (optional)
+□ Port 11434 is restricted by the EC2 security group or host firewall
 
 ## Environment
 
@@ -29,3 +30,8 @@ Run `check-toolchain` and review the reported versions before checking the items
 □ Local GenAI Lab tests pass
 □ Local GenAI Lab starts
 □ Bedrock connectivity verified
+
+## Repository Validation
+
+□ `make lint-shell` passes
+□ `make test-shell` passes

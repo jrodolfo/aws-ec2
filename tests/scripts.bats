@@ -79,12 +79,47 @@ EOF
   [[ "$output" == *" available)"* ]]
 }
 
-@test "ec2info prints root disk total used and available" {
-  run "${REPO_ROOT}/ops/ec2info"
+@test "ec2info prints metadata and derives the region" {
+  fake_bin="${BATS_TEST_TMPDIR}/ec2-success-bin"
+  mkdir -p "${fake_bin}"
+  cat > "${fake_bin}/curl" <<'EOF'
+#!/usr/bin/env bash
+for argument in "$@"; do
+  case "${argument}" in
+    */api/token) printf 'test-token'; exit 0 ;;
+    */instance-id) printf 'i-1234567890'; exit 0 ;;
+    */instance-type) printf 't3.small'; exit 0 ;;
+    */placement/availability-zone) printf 'ca-central-1a'; exit 0 ;;
+  esac
+done
+exit 1
+EOF
+  chmod +x "${fake_bin}/curl"
+
+  run env PATH="${fake_bin}:${PATH}" "${REPO_ROOT}/ops/ec2info"
   [ "$status" -eq 0 ]
+  [[ "$output" == *"Instance ID   : i-1234567890"* ]]
+  [[ "$output" == *"Instance type : t3.small"* ]]
+  [[ "$output" == *"Region / AZ   : ca-central-1 / ca-central-1a"* ]]
   [[ "$output" == *"Root Disk     : "* ]]
   [[ "$output" == *" used, "* ]]
   [[ "$output" == *" available)"* ]]
+}
+
+@test "ec2info handles unavailable metadata without retries" {
+  fake_bin="${BATS_TEST_TMPDIR}/ec2-failure-bin"
+  mkdir -p "${fake_bin}"
+  cat > "${fake_bin}/curl" <<'EOF'
+#!/usr/bin/env bash
+exit 28
+EOF
+  chmod +x "${fake_bin}/curl"
+
+  run env PATH="${fake_bin}:${PATH}" "${REPO_ROOT}/ops/ec2info"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"Instance ID   : N/A"* ]]
+  [[ "$output" == *"Instance type : N/A"* ]]
+  [[ "$output" == *"Region / AZ   : N/A / N/A"* ]]
 }
 
 @test "check-updates help works" {
@@ -210,10 +245,31 @@ EOF
   [[ "$output" == *"Usage: ./install/install-ollama.sh [OPTIONS]"* ]]
 }
 
+@test "ollama defaults to wildcard binding and warns about exposure" {
+  run "${REPO_ROOT}/install/install-ollama.sh" --dry-run
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"Host binding : 0.0.0.0:11434"* ]]
+  [[ "$output" == *"Ollama will listen on all network interfaces"* ]]
+}
+
 @test "ollama dry-run supports optional models and host binding" {
   run "${REPO_ROOT}/install/install-ollama.sh" --dry-run --host 0.0.0.0:11434 --model qwen2.5-coder:7b
   [ "$status" -eq 0 ]
   [[ "$output" == *"Host binding : 0.0.0.0:11434"* ]]
+  [[ "$output" == *"Ollama will listen on all network interfaces"* ]]
   [[ "$output" == *"Would run: curl -fsSL https://ollama.com/install.sh | sh"* ]]
   [[ "$output" == *"[dry-run] ollama pull qwen2.5-coder:7b"* ]]
+}
+
+@test "Make validation targets fail when their tools are unavailable" {
+  empty_path="${BATS_TEST_TMPDIR}/empty-path"
+  mkdir -p "${empty_path}"
+
+  run env PATH="${empty_path}" /usr/bin/make -C "${REPO_ROOT}" SHELL=/bin/bash lint-shell
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"shellcheck not found"* ]]
+
+  run env PATH="${empty_path}" /usr/bin/make -C "${REPO_ROOT}" SHELL=/bin/bash test-shell
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"bats not found"* ]]
 }
