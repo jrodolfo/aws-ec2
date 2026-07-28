@@ -83,7 +83,9 @@ Then follow [`docs/smoke-test.md`](docs/smoke-test.md) to validate the workstati
   Useful flags: `--dry-run`, `--no-update`
 
 - `./install/install-ollama.sh`
-  Installs Ollama and configures the service so Docker containers on the same host can reach it.
+  Installs Ollama and binds it to `0.0.0.0:11434` so Docker containers on the
+  same host can reach it. This can expose Ollama when the EC2 security group or
+  host firewall permits access to port 11434.
   Useful flags: `--dry-run`, `--version 0.11.6`, `--model <name>`, `--no-start`
 
 ### Verification and Ops
@@ -126,6 +128,9 @@ make test-shell
 make lint-shell
 ```
 
+The lint and test targets fail when `shellcheck` or `bats` is unavailable.
+Install the optional extras before running them locally.
+
 ## Customization
 
 If you want to adapt this repository for your own setup:
@@ -156,8 +161,6 @@ scp -i ~/.ssh/<key>.pem ec2-user@<public-ip>:'~/bin/*' ops/
 Common usernames:
 - Amazon Linux: `ec2-user`
 - Ubuntu: `ubuntu`
-
-For SSH setup and troubleshooting notes, see [`doc/ssh/NOTES.md`](doc/ssh/NOTES.md).
 
 ## Repository Layout
 

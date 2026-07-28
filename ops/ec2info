@@ -4,15 +4,37 @@
 # EC2 + Linux system summary
 # -------------------------------
 
+IMDS_BASE_URL="${IMDS_BASE_URL:-http://169.254.169.254/latest}"
+IMDS_CONNECT_TIMEOUT="${IMDS_CONNECT_TIMEOUT:-1}"
+IMDS_MAX_TIME="${IMDS_MAX_TIME:-2}"
+
+imds_curl() {
+    curl --silent --show-error \
+        --connect-timeout "${IMDS_CONNECT_TIMEOUT}" \
+        --max-time "${IMDS_MAX_TIME}" \
+        "$@"
+}
+
 # Get IMDSv2 token
-TOKEN=$(curl -s -X PUT "http://169.254.169.254/latest/api/token" \
-    -H "X-aws-ec2-metadata-token-ttl-seconds: 21600")
+TOKEN=$(imds_curl -X PUT "${IMDS_BASE_URL}/api/token" \
+    -H "X-aws-ec2-metadata-token-ttl-seconds: 21600" 2>/dev/null || true)
 
 # EC2 metadata
-INSTANCE_ID=$(curl -s -H "X-aws-ec2-metadata-token: $TOKEN" http://169.254.169.254/latest/meta-data/instance-id)
-INSTANCE_TYPE=$(curl -s -H "X-aws-ec2-metadata-token: $TOKEN" http://169.254.169.254/latest/meta-data/instance-type)
-AZ=$(curl -s -H "X-aws-ec2-metadata-token: $TOKEN" http://169.254.169.254/latest/meta-data/placement/availability-zone)
-REGION=${AZ::-1}  # Remove last letter for region
+INSTANCE_ID="N/A"
+INSTANCE_TYPE="N/A"
+AZ="N/A"
+REGION="N/A"
+if [[ -n "${TOKEN}" ]]; then
+    INSTANCE_ID=$(imds_curl -H "X-aws-ec2-metadata-token: ${TOKEN}" \
+        "${IMDS_BASE_URL}/meta-data/instance-id" 2>/dev/null || printf 'N/A')
+    INSTANCE_TYPE=$(imds_curl -H "X-aws-ec2-metadata-token: ${TOKEN}" \
+        "${IMDS_BASE_URL}/meta-data/instance-type" 2>/dev/null || printf 'N/A')
+    AZ=$(imds_curl -H "X-aws-ec2-metadata-token: ${TOKEN}" \
+        "${IMDS_BASE_URL}/meta-data/placement/availability-zone" 2>/dev/null || printf 'N/A')
+    if [[ "${AZ}" != "N/A" ]] && [[ -n "${AZ}" ]]; then
+        REGION="${AZ::-1}"
+    fi
+fi
 
 # Linux info
 OS=$(awk -F= '/^PRETTY_NAME/ {print $2}' /etc/os-release | tr -d '"')
